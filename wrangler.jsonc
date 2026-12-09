@@ -1,7 +1,7 @@
 {
   "name": "shelflife",
+  "main": "worker.js",
   "compatibility_date": "2026-12-09",
-  "assets": {
-    "directory": "."
-  }
+  "assets": { "directory": "." },
+  "vars": { "ADVISOR_MODEL": "gpt-6-luna" }
 }

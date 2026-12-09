@@ -31,12 +31,15 @@ button,input,select,textarea{font:inherit;color:inherit}
 .cov img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .cov:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(0,0,0,.28),rgba(255,255,255,.12) 6%,transparent 14%);pointer-events:none}
 .badge{position:absolute;top:-8px;right:-8px;z-index:5;background:var(--acc);color:var(--accfg);border-radius:999px;font-size:.75rem;font-weight:600;min-width:24px;height:24px;display:flex;align-items:center;justify-content:center;padding:0 6px}
+@media (max-width:640px){.stage{height:290px}.bk{width:128px;height:192px;margin-left:-64px;top:24px}}
 @media (prefers-reduced-motion:reduce){.bk{transition:none}}
 </style>
 </head>
 <body>
 <div id="root"></div>
+<script src="config.js"></script>
 <script>
+const CFG=window.SHELFLIFE_CONFIG||{};
 const {useState,useEffect,useRef,useMemo,useCallback}=React;
 const html=htm.bind(React.createElement);
 
@@ -91,7 +94,7 @@ function migrate(d){
  if((d.v||1)<7){const h6=new Set(d.books.map(b=>b.id)),e6=new Set(d.entries.map(e=>e.id));d.books=[...d.books,...NEW4_B.filter(b=>!h6.has(b.id))];const h7=new Set(d.books.map(b=>b.id));d.entries=[...d.entries,...NEW4_E.filter(e=>!e6.has(e.id)&&h7.has(e.bookId))]}
  if((d.v||1)<8){const e8=new Set(d.entries.map(e=>e.id)),h8=new Set(d.books.map(b=>b.id));d.entries=[...d.entries,...NEW5_E.filter(e=>!e8.has(e.id)&&h8.has(e.bookId))]}
  if((d.v||1)<9)d.books=d.books.map(b=>COVER_URLS[b.id]&&(!b.coverUrl||b.coverUrl.indexOf('covers.openlibrary.org')>=0)?{...b,coverUrl:COVER_URLS[b.id]}:b);
- d.books=d.books.map(b=>({sourceType:'Book',...b}));
+ d.books=d.books.map(b=>({sourceType:'Book',createdAt:'2026-12-09T12:00:00.000Z',updatedAt:'2026-12-09T12:00:00.000Z',...b}));
  const bm=Object.fromEntries(d.books.map(b=>[b.id,b]));
  d.entries=d.entries.map(e=>{const t=(e.dateCaptured||'2026-12-09')+'T12:00:00.000Z';return {status:'Captured',applications:[],createdAt:t,updatedAt:t,...e,topicTags:e.topicTags||[],category:e.category||(bm[e.bookId]||{}).category||CATS[0]}});
  d.v=SCHEMA;return d}
@@ -206,7 +209,7 @@ function EditSource({b,onSave,onClose}){
    <h2 className="serif text-xl mb-3" style=${{fontWeight:700}}>Edit source</h2>
    <${Field} t="Title"><input className="inp" value=${f.title} onChange=${set('title')} /><//>
    <${Field} t="Author or creator"><input className="inp" value=${f.author} onChange=${set('author')} /><//>
-   <${Field} t="Type"><select className="inp" value=${f.sourceType} onChange=${set('sourceType')}>${['Book','TV Show','Film','Article'].map(t=>html`<option key=${t}>${t}</option>`)}</select><//>
+   <${Field} t="Type"><select className="inp" value=${f.sourceType} onChange=${set('sourceType')}>${['Book','TV Show','Film','Article','Notes'].map(t=>html`<option key=${t}>${t}</option>`)}</select><//>
    <${Field} t="Category"><select className="inp" value=${f.category} onChange=${set('category')}>${CATS.map(c=>html`<option key=${c}>${c}</option>`)}</select><//>
    <${Field} t="Cover image URL (optional)"><input className="inp" value=${f.coverUrl} onChange=${set('coverUrl')} /><//>
    <div className="flex gap-2"><button className="btn" onClick=${()=>onSave({...f,title:f.title.trim()||b.title,author:f.author.trim(),coverUrl:f.coverUrl.trim()})}>Save</button><button className="ghost" onClick=${onClose}>Cancel</button></div></div></div>`}
@@ -219,7 +222,7 @@ function EntryCard({e,book,showBook,onTag,onDel,onUpdate,onEdit}){
  const rmApp=id=>{const r=apps.filter(a=>a.id!==id);onUpdate(e.id,{applications:r,status:r.length?'Applied':'Captured'})};
  const ql=e.quote?lines(e.quote):[];
  const act={color:'var(--mute)'};
- return html`<article className="card p-4 flex gap-3">
+ return html`<article id=${"entry-"+e.id} className="card p-4 flex gap-3">
   ${showBook&&book&&html`<div style=${{width:52,height:78,flex:'none'}}><${Cover} book=${book} style=${{padding:'4px 4px 4px 7px'}} /></div>`}
   <div className="min-w-0 flex-1">
    ${showBook&&book&&html`<div className="text-sm" style=${{color:'var(--mute)'}}><b style=${{color:'var(--ink)'}}>${book.title}</b>, ${book.author}</div>`}
@@ -243,20 +246,24 @@ function EntryCard({e,book,showBook,onTag,onDel,onUpdate,onEdit}){
     ${form?html`<${AppForm} onSave=${addApp} onCancel=${()=>setForm(false)} />`:html`<button className="ghost text-sm" onClick=${()=>setForm(true)}>+ Log application</button>`}</div>`}
   </div></article>`}
 
-function Spark({entries,books}){
+const trimW=(t,n)=>{if(t.length<=n)return t;return t.slice(0,n).replace(/[\s,;:.\-—]+\S*$/,'')+'…'};
+function Spark({entries,books,onOpen}){
  const pool=entries.filter(e=>e.thought||e.quote);
- const [i,setI]=useState(()=>Math.floor(Math.random()*Math.max(1,pool.length)));
+ const [i,setI]=useState(()=>Math.floor(Math.random()*Math.max(1,pool.length))),[open,setOpen]=useState(false);
  if(!pool.length)return null;
  const e=pool[i%pool.length],b=books.find(x=>x.id===e.bookId);
- const raw=e.quote||e.thought,t=raw.length>230?raw.slice(0,227)+'…':raw,ls=lines(t);
- return html`<section className="card p-4" aria-label="Daily Spark">
-  <div className="flex items-center mb-3"><b className="serif" style=${{fontSize:'1.2rem',fontWeight:700}}>Daily Spark</b>
-   <button className="ghost text-sm ml-auto flex items-center gap-2" onClick=${()=>setI(x=>{let n=x;if(pool.length>1)while(n%pool.length===x%pool.length)n=Math.floor(Math.random()*pool.length);return n})}>${Ic.shuffle} Shuffle</button></div>
-  <div className="flex gap-4 items-stretch">
-   ${b&&html`<div style=${{width:92,flex:'none',minHeight:138}}><${Cover} book=${b} style=${{padding:'6px 6px 6px 10px'}} /></div>`}
-   <div className="min-w-0 flex-1 flex flex-col justify-center">
-    <div className="serif" style=${{fontStyle:e.quote?'italic':'normal',lineHeight:1.5}}>${ls.map((l,k)=>html`<p key=${k} style=${{margin:k?'6px 0 0':0}}>${ls.length===1&&e.quote?'“'+l+'”':l}</p>`)}</div>
-    <div className="text-sm mt-3" style=${{color:'var(--mute)'}}>From ${b?b.title:'a source'}</div></div></div></section>`}
+ const raw=e.quote||e.thought,short=trimW(raw,150),more=short!==raw,ls=lines(open?raw:short);
+ return html`<section className="card p-3" aria-label="Daily Spark">
+  <div className="flex items-center mb-2"><b className="serif" style=${{fontSize:'1.2rem',fontWeight:700}}>Daily Spark</b>
+   <button className="ghost text-sm ml-auto flex items-center gap-2" onClick=${()=>{setOpen(false);setI(x=>{let n=x;if(pool.length>1)while(n%pool.length===x%pool.length)n=Math.floor(Math.random()*pool.length);return n})}}>${Ic.shuffle} Shuffle</button></div>
+  <div className="flex gap-3 items-center">
+   ${b&&html`<div style=${{width:112,flex:'none',aspectRatio:'2 / 3'}}><${Cover} book=${b} style=${{padding:'8px 8px 8px 12px'}} /></div>`}
+   <div className="min-w-0 flex-1">
+    <div className="serif" role=${more||open?'button':undefined} tabIndex=${more||open?0:undefined} style=${{fontStyle:e.quote?'italic':'normal',lineHeight:1.5,cursor:more?'pointer':'default'}} onClick=${()=>{if(more||open)setOpen(!open)}} onKeyDown=${ev=>{if(ev.key==='Enter'&&(more||open))setOpen(!open)}}>${ls.map((l,k)=>html`<p key=${k} style=${{margin:k?'6px 0 0':0}}>${ls.length===1&&e.quote?'“'+l+'”':l}</p>`)}</div>
+    ${open&&e.quote&&e.thought&&html`<p className="text-sm mt-2" style=${{lineHeight:1.55}}>${e.thought}</p>`}
+    <div className="text-sm mt-2 flex items-center gap-3" style=${{color:'var(--mute)'}}><span className="min-w-0">From ${b?b.title:'a source'}</span>
+     ${more&&!open&&html`<button style=${{color:'var(--gold)'}} onClick=${()=>setOpen(true)}>Read more</button>`}
+     ${open&&html`<button style=${{color:'var(--gold)'}} onClick=${()=>onOpen(e.bookId,e.id)}>Open source ›</button>`}</div></div></div></section>`}
 
 function Confirm({c,onClose}){
  if(!c)return null;
@@ -299,7 +306,7 @@ function Capture({books,defaultBookId,edit,onSave,onClose}){
    ${name&&html`<div className="flex gap-3 mb-3"><div style=${{width:64,height:96,flex:'none'}}><${Cover} book=${cur} style=${{padding:'6px 6px 6px 10px'}} /></div>
     <div className="flex-1 text-sm">${sel?html`<b>${sel.author}</b><div style=${{color:'var(--mute)'}}>${sel.category}</div>`:html`
      <div style=${{color:'var(--mute)',marginBottom:6}}>New source. Details are optional.</div>
-     <select className="inp mb-2" aria-label="Source type" value=${nb.sourceType} onChange=${e=>setNb({...nb,sourceType:e.target.value})}>${['Book','TV Show','Film','Article'].map(t=>html`<option key=${t}>${t}</option>`)}</select>
+     <select className="inp mb-2" aria-label="Source type" value=${nb.sourceType} onChange=${e=>setNb({...nb,sourceType:e.target.value})}>${['Book','TV Show','Film','Article','Notes'].map(t=>html`<option key=${t}>${t}</option>`)}</select>
      <input className="inp mb-2" aria-label="Author or creator" placeholder="Author or creator" value=${nb.author} onChange=${e=>setNb({...nb,author:e.target.value})} />
      <select className="inp mb-2" aria-label="Book category" value=${nb.category} onChange=${e=>setNb({...nb,category:e.target.value})}>${CATS.map(c=>html`<option key=${c}>${c}</option>`)}</select>
      <div className="flex gap-2"><input className="inp" aria-label="Cover URL" placeholder="Cover URL (optional)" value=${nb.coverUrl} onChange=${e=>setNb({...nb,coverUrl:e.target.value})} />${nb.sourceType==='Book'&&html`<button className="btn" disabled=${busy} onClick=${fetchIt}>${busy?'Looking…':'Find cover'}</button>`}</div>`}</div></div>`}
@@ -314,7 +321,7 @@ function Capture({books,defaultBookId,edit,onSave,onClose}){
    <button className="btn w-full" style=${{position:'sticky',bottom:0}} onClick=${submit}>${edit?'Save changes':'Save entry'}</button>
   </div></div>`}
 
-function DataPanel({data,onReplace,onClose,ask}){
+function DataPanel({data,onReplace,onClose,ask,cloud}){
  const json=useMemo(()=>JSON.stringify({app:'shelflife',version:SCHEMA,exportedAt:new Date().toISOString(),books:data.books,entries:data.entries},null,2),[data]);
  const url=useMemo(()=>{try{return URL.createObjectURL(new Blob([json],{type:'application/json'}))}catch(e){return ''}},[json]);
  const [txt,setTxt]=useState(''),[msg,setMsg]=useState('');
@@ -325,6 +332,9 @@ function DataPanel({data,onReplace,onClose,ask}){
   <div role="dialog" aria-modal="true" aria-label="Your data" className="h-full w-full max-w-lg overflow-y-auto p-5" style=${{background:'var(--card)',paddingTop:'max(1.25rem,env(safe-area-inset-top))',paddingBottom:'max(1.25rem,env(safe-area-inset-bottom))'}} onClick=${e=>e.stopPropagation()}>
    <div className="flex items-center mb-3"><h2 className="serif text-2xl" style=${{fontWeight:600}}>Your data</h2><button className="ml-auto ghost" onClick=${onClose}>Close</button></div>
    <p className="text-sm mb-4" style=${{color:'var(--mute)',lineHeight:1.5}}>Your library is saved in this browser on this device only. It does not sync between your phone and laptop. Use export and import to back up or move it.</p>
+   <div className="card p-3 mb-5"><b className="serif">Cloud sync</b>
+    <p className="text-sm my-2" style=${{color:'var(--mute)',lineHeight:1.5}}>${!cloud.configured?'Not set up yet, so this library is saved on this device only. See SETUP.md to connect Firebase.':cloud.user?'Signed in as '+(cloud.user.email||'your account')+'. '+SYNC_TXT[cloud.sync]+'.':'Sign in to keep your library in sync across devices. It stays saved on this device either way.'}</p>
+    ${cloud.configured&&(cloud.user?html`<button className="ghost text-sm" onClick=${cloud.onOut}>Sign out</button>`:html`<button className="btn" onClick=${cloud.onIn}>Sign in with Google</button>`)}</div>
    <h3 className="serif text-lg mb-1" style=${{fontWeight:600}}>Export</h3>
    <textarea className="inp" rows="5" readOnly value=${json} onFocus=${e=>e.target.select()}></textarea>
    <div className="flex gap-2 my-2"><button className="btn" onClick=${()=>{try{navigator.clipboard.writeText(json);setMsg('Copied. Paste it into a note or file to keep it safe.')}catch(e){setMsg('Select the text above and copy it.')}}}>Copy backup</button>
@@ -337,14 +347,144 @@ function DataPanel({data,onReplace,onClose,ask}){
    ${msg&&html`<p className="text-sm mt-3" role="status" style=${{color:'var(--acc)'}}>${msg}</p>`}
   </div></div>`}
 
+
+/* ---------- Firebase sync layer (loads only when config.js provides a firebase config) ---------- */
+const FB={user:null,db:null,auth:null,Au:null,F:null};
+async function fbInit(onUser){
+ if(!CFG.firebase)return false;
+ const B='https://www.gstatic.com/firebasejs/11.0.2/';
+ const [A,Au,F]=await Promise.all([import(B+'firebase-app.js'),import(B+'firebase-auth.js'),import(B+'firebase-firestore.js')]);
+ const app=A.initializeApp(CFG.firebase);
+ FB.Au=Au;FB.F=F;FB.auth=Au.getAuth(app);
+ FB.db=F.initializeFirestore(app,{localCache:F.persistentLocalCache()});
+ Au.onAuthStateChanged(FB.auth,u=>{FB.user=u;onUser(u)});return true}
+const ALIAS=['type','sourceId','tags','appliedCount'];
+const toRemote=(t,o)=>{const r=JSON.parse(JSON.stringify(o));if(t==='s')r.type=o.sourceType;else{r.sourceId=o.bookId;r.tags=o.topicTags;r.appliedCount=(o.applications||[]).length}return r};
+const fromRemote=o=>{const r={...o};ALIAS.forEach(k=>delete r[k]);return r};
+async function pullMerge(uid,local){
+ const {F,db}=FB,col=n=>F.collection(db,'users',uid,n);
+ const [sS,eS]=await Promise.all([F.getDocs(col('sources')),F.getDocs(col('entries'))]);
+ const rb={},re={};sS.forEach(d=>rb[d.id]=fromRemote({...d.data(),id:d.id}));eS.forEach(d=>re[d.id]=fromRemote({...d.data(),id:d.id}));
+ const pick=(l,r)=>!r?l:!l?r:((r.updatedAt||'')>(l.updatedAt||'')?r:l);
+ const merge=(arr,rm)=>[...new Set([...arr.map(x=>x.id),...Object.keys(rm)])].map(id=>pick(arr.find(x=>x.id===id),rm[id]));
+ const data={...local,books:merge(local.books,rb),entries:merge(local.entries,re)};
+ const snap={};Object.values(rb).forEach(b=>{if(data.books.includes(b))snap['s:'+b.id]=JSON.stringify(b)});Object.values(re).forEach(e=>{if(data.entries.includes(e))snap['e:'+e.id]=JSON.stringify(e)});
+ return {data,snap}}
+async function pushDiff(uid,data,snapRef){
+ const {F,db}=FB,cur={};
+ data.books.forEach(b=>cur['s:'+b.id]=JSON.stringify(b));data.entries.forEach(e=>cur['e:'+e.id]=JSON.stringify(e));
+ const ops=[];for(const k in cur)if(snapRef.current[k]!==cur[k])ops.push(['set',k]);for(const k in snapRef.current)if(!(k in cur))ops.push(['del',k]);
+ for(let i=0;i<ops.length;i+=400){const wb=F.writeBatch(db);
+  ops.slice(i,i+400).forEach(([op,k])=>{const t=k[0],ref=F.doc(F.collection(db,'users',uid,t==='s'?'sources':'entries'),k.slice(2));if(op==='set')wb.set(ref,toRemote(t,JSON.parse(cur[k])));else wb.delete(ref)});
+  await wb.commit()}
+ snapRef.current=cur}
+const SYNC_TXT={local:'Saved on this device only',signedout:'Not signed in',syncing:'Syncing…',saved:'Saved to the cloud',offline:'Offline, will sync when back online',error:'Sync problem, will retry'};
+
+/* ---------- Advisor: retrieval + chat service ---------- */
+const STOP=new Set('the and for with that this have from about what how can you your are not but just been will into over need want feel when there they them then than very more some like get got out all any too had has was were who why its our should would could been being'.split(' '));
+const SYN={conversation:['communication','listening','empathy','negotiation'],difficult:['conflict','empathy','composure'],stuck:['habits','discipline','resilience','focus','drive'],momentum:['habits','discipline','consistent','drive'],consistent:['habits','discipline','systems'],boundaries:['assertiveness','standards','persistence'],decision:['decision-making','perspective','strategy'],pressure:['stress','resilience','focus','readiness'],stress:['resilience','pressure','balance'],fear:['courage','resilience','grit'],failure:['learning','growth','resilience'],team:['teamwork','leadership','trust','delegation'],manager:['leadership','delegation','management'],negotiate:['negotiation','compromise','rapport'],motivation:['drive','grit','purpose'],confidence:['charisma','mindset','courage'],worry:['presence','mindset','perspective'],late:['punctuality','management'],lonely:['friendship','connection','love']};
+function retrieve(q,data,byId,fx){
+ const low=q.toLowerCase(),tags=(low.match(/#[\w-]+/g)||[]).map(t=>t.slice(1));
+ const words=(low.replace(/#[\w-]+/g,' ').match(/[a-z][a-z-]{2,}/g)||[]).filter(w=>!STOP.has(w));
+ const toks=new Map();words.forEach(w=>{toks.set(w,1);(SYN[w]||SYN[w.replace(/(ing|ed|s)$/,'')]||[]).forEach(x=>{if(!toks.has(x))toks.set(x,.6)})});
+ const general=!toks.size||/inspire|surprise|anything|motivat/.test(low);
+ const tagF=fx.tag?fx.tag.replace('#','').toLowerCase():'';
+ const out=[];
+ for(const e of data.entries){const b=byId[e.bookId]||{};
+  if(fx.cat&&e.category!==fx.cat)continue;if(fx.type&&(b.sourceType||'Book')!==fx.type)continue;
+  const tg=e.topicTags.join(' ').toLowerCase();if(tagF&&!tg.includes(tagF))continue;
+  const body=((e.quote||'')+' '+(e.thought||'')).toLowerCase(),meta=((b.title||'')+' '+(b.author||'')+' '+e.category).toLowerCase();
+  let sc=0;toks.forEach((w,t)=>{if(tg.includes(t))sc+=3*w;if(body.includes(t))sc+=2*w;if(meta.includes(t))sc+=w});
+  tags.forEach(t=>{if(tg.includes(t))sc+=4});
+  const ap=(e.applications||[]).length;
+  if(general)sc=1+Math.random()*2;
+  if(sc>0&&ap)sc=sc*1.25+.5;
+  if(sc>0)out.push({e,s:sc})}
+ out.sort((a,b)=>b.s-a.s);
+ const top=out.slice(0,6);
+ if(!top.length)return data.entries.filter(e=>(!fx.cat||e.category===fx.cat)).sort(()=>Math.random()-.5).slice(0,3).map((e,i)=>({e,n:i+1,weak:true}));
+ return top.map((h,i)=>({e:h.e,n:i+1}))}
+const clip=(t,n)=>t&&t.length>n?t.slice(0,n-1)+'…':(t||'');
+const ctxOf=(e,byId,n)=>{const b=byId[e.bookId]||{};return {n,source:b.title,author:b.author,type:b.sourceType||'Book',category:e.category,quote:clip(e.quote,600),thought:clip(e.thought,600),tags:e.topicTags,applied:(e.applications||[]).length,outcome:clip(((e.applications||[]).slice(-1)[0]||{}).outcome,300)}};
+function shelfText(hits,byId,lead){return lead+'\n\n'+hits.map(h=>{const b=byId[h.e.bookId]||{};return '**'+b.title+'** ('+(b.author||'')+')\n'+(h.e.quote?'“'+clip(h.e.quote,300)+'”\n':'')+(h.e.thought?'Your note: '+clip(h.e.thought,300)+'\n':'')+h.e.topicTags.join(' ')}).join('\n\n')}
+async function advisorAsk(p){
+ const h={'Content-Type':'application/json'};
+ try{if(FB.user)h.Authorization='Bearer '+await FB.user.getIdToken()}catch(e){}
+ const r=await fetch(CFG.advisorUrl,{method:'POST',headers:h,body:JSON.stringify(p)});
+ if(!r.ok){let m='HTTP '+r.status;try{const j=await r.json();if(j.error)m=j.error}catch(e){}throw new Error(m)}
+ const j=await r.json();if(!j.text)throw new Error('empty reply');return j.text}
+const CHIPQ={'Difficult conversation':'I have a difficult conversation coming up at work and want to handle it well.','High-pressure decision':'I have a high-pressure decision to make and I keep second-guessing myself.','Staying consistent':'I’m feeling stuck and losing momentum. How do I stay consistent?','Inspire me':'Inspire me with something from my shelf.'};
+
+function Md({t}){
+ const inl=s=>s.split(/(\*\*[^*]+\*\*)/g).map((p,i)=>p.startsWith('**')&&p.length>4?html`<b key=${i}>${p.slice(2,-2)}</b>`:p);
+ return html`<div>${t.split(/\n{2,}/).map((blk,i)=>{const ls=blk.split('\n');
+  return ls.every(l=>/^\s*[-*•]\s/.test(l))?html`<ul key=${i} style=${{paddingLeft:18,listStyle:'disc',margin:'6px 0'}}>${ls.map((l,j)=>html`<li key=${j} style=${{lineHeight:1.55}}>${inl(l.replace(/^\s*[-*•]\s/,''))}</li>`)}</ul>`
+  :html`<p key=${i} style=${{margin:'6px 0',lineHeight:1.6}}>${ls.map((l,j)=>html`<${React.Fragment} key=${j}>${j>0&&html`<br/>`}${inl(l)}<//>`)}</p>`})}</div>`}
+
+function Advisor({data,byId,onBack,onOpen,onSave}){
+ const [threads,setThreads]=useState(()=>{try{return JSON.parse(localStorage.getItem('shelflife.chats')||'[]')}catch(e){return[]}});
+ const [tid,setTid]=useState(()=>uid('t')),[input,setInput]=useState(''),[busy,setBusy]=useState(false),[fx,setFx]=useState({cat:'',type:'',tag:''}),[showFx,setShowFx]=useState(false),[done,setDone]=useState(''),end=useRef(null);
+ const th=threads.find(t=>t.id===tid),msgs=th?th.msgs:[];
+ const put=(id,fn)=>setThreads(ts=>{const c=ts.find(t=>t.id===id)||{id,title:'',msgs:[]};const n={...c,...fn(c),at:Date.now()};const o=[n,...ts.filter(t=>t.id!==id)].slice(0,20);try{localStorage.setItem('shelflife.chats',JSON.stringify(o))}catch(e){}return o});
+ useEffect(()=>{if(end.current)end.current.scrollIntoView({block:'end'})},[msgs.length,busy]);
+ const ask=async(text,base)=>{
+  const q=text.trim();if(!q||busy)return;setInput('');setBusy(true);
+  const id=tid,prior=(base||msgs).filter(m=>!m.failed).slice(-6).map(m=>({role:m.role,content:m.content}));
+  const hits=retrieve(q,data,byId,fx),refs=hits.map(h=>h.e.id);
+  put(id,c=>({title:c.title||q.slice(0,40),msgs:[...(base||c.msgs),{role:'user',content:q}]}));
+  try{
+   if(!CFG.advisorUrl){put(id,c=>({msgs:[...c.msgs,{role:'assistant',mode:'shelf',refs,content:shelfText(hits,byId,'The AI advisor isn’t connected yet, so these are the closest matches on your shelf.')}]}));return}
+   const text2=await advisorAsk({question:q,history:prior,context:hits.map(h=>ctxOf(h.e,byId,h.n)),filters:fx});
+   put(id,c=>({msgs:[...c.msgs,{role:'assistant',mode:'ai',refs,content:text2}]}))
+  }catch(err){put(id,c=>({msgs:[...c.msgs,{role:'assistant',failed:true,refs,content:'I couldn’t reach the advisor ('+(err.message||'error')+'). You can retry, or open the related entries below.'}]}))}
+  finally{setBusy(false)}};
+ const retry=i=>{const base=msgs.slice(0,i-1);put(tid,()=>({msgs:base}));ask(msgs[i-1].content,base)};
+ const save=(m,i)=>{const es=m.refs.map(r=>data.entries.find(e=>e.id===r)).filter(Boolean);const tags=[...new Set([...es.flatMap(e=>e.topicTags).slice(0,3),'#advisor'])];onSave(m.content,tags,es[0]&&es[0].category);setDone(tid+i)};
+ const cats=CATS,types=['Book','TV Show','Film','Article','Notes'];
+ return html`<section>
+  <div className="flex items-center mb-3"><button className="text-sm" style=${{color:'var(--gold)'}} onClick=${onBack}>‹ Back</button>
+   <h2 className="serif mx-auto" style=${{fontSize:'1.25rem',fontWeight:700}}>Ask Your Shelf</h2>
+   <${Menu} items=${[['New chat',()=>setTid(uid('t'))],...threads.slice(0,8).map(t=>[clip(t.title||'Untitled',32),()=>setTid(t.id)])]} /></div>
+  ${!msgs.length&&html`<div className="mb-4"><p className="text-sm mb-3" style=${{color:'var(--mute)',lineHeight:1.55}}>Describe a real situation and I’ll draw on the quotes and lessons you’ve saved.</p>
+   <div className="flex flex-wrap gap-2">${Object.keys(CHIPQ).map(c=>html`<button key=${c} className="ghost text-sm" onClick=${()=>ask(CHIPQ[c])}>${c}</button>`)}</div></div>`}
+  ${msgs.map((m,i)=>m.role==='user'?html`<div key=${i} className="mb-3 flex justify-end"><div style=${{background:'var(--gold)',color:'#0C1E36',borderRadius:'14px 14px 4px 14px',padding:'8px 12px',maxWidth:'85%'}}>${m.content}</div></div>`
+   :html`<div key=${i} className="card p-3 mb-3"><${Md} t=${m.content} />
+    <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-sm" style=${{color:'var(--mute)'}}>
+     <button onClick=${()=>{try{navigator.clipboard.writeText(m.content)}catch(e){}}}>Copy</button>
+     ${m.failed&&html`<button style=${{color:'var(--gold)'}} onClick=${()=>retry(i)}>Retry</button>`}
+     ${m.mode==='ai'&&html`<button style=${{color:'var(--gold)'}} disabled=${done===tid+i} onClick=${()=>save(m,i)}>${done===tid+i?'Saved ✓':'Save as Lesson'}</button>`}</div>
+    ${m.refs&&m.refs.length>0&&html`<details className="mt-2 text-sm"><summary style=${{cursor:'pointer',color:'var(--mute)'}}>Sources consulted (${m.refs.length})</summary>
+     ${m.refs.map(r=>data.entries.find(e=>e.id===r)).filter(Boolean).map(e=>{const b=byId[e.bookId]||{};return html`<button key=${e.id} className="block w-full text-left py-2" style=${{borderTop:'1px solid var(--line)'}} onClick=${()=>onOpen(e.bookId,e.id)}>
+       <b>${b.title}</b> <span style=${{color:'var(--mute)'}}>${clip(e.quote||e.thought,90)}</span><br/><span style=${{color:'var(--gold)'}}>${e.topicTags.join(' ')}</span></button>`})}</details>`}</div>`)}
+  ${busy&&html`<p className="text-sm mb-3" style=${{color:'var(--mute)'}}>Thinking…</p>`}
+  <div ref=${end}></div>
+  <div style=${{position:'sticky',bottom:0,background:'var(--bg)',padding:'8px 0'}}>
+   ${showFx&&html`<div className="card p-3 mb-2 grid gap-2">
+    <select className="inp" aria-label="Category" value=${fx.cat} onChange=${e=>setFx({...fx,cat:e.target.value})}><option value="">Any category</option>${cats.map(c=>html`<option key=${c}>${c}</option>`)}</select>
+    <select className="inp" aria-label="Source type" value=${fx.type} onChange=${e=>setFx({...fx,type:e.target.value})}><option value="">Any source type</option>${types.map(c=>html`<option key=${c}>${c}</option>`)}</select>
+    <input className="inp" aria-label="Tag" placeholder="#tag (optional)" value=${fx.tag} onChange=${e=>setFx({...fx,tag:e.target.value})} /></div>`}
+   <div className="flex gap-2"><button className=${'ghost text-sm '+((fx.cat||fx.type||fx.tag)?'on':'')} onClick=${()=>setShowFx(!showFx)}>Focus</button>
+    <input className="inp" placeholder="Describe your situation…" value=${input} onChange=${e=>setInput(e.target.value)} onKeyDown=${e=>{if(e.key==='Enter')ask(input)}} />
+    <button className="btn" disabled=${busy||!input.trim()} onClick=${()=>ask(input)}>Send</button></div></div></section>`}
+
 function App(){
  const [data,setData]=useState(load);
  const {books,entries}=data;
  const [activeId,setActive]=useState(()=>(load().books[0]||{}).id);
  const [view,setView]=useState('library'),[src,setSrc]=useState('All'),[cat,setCat]=useState('All'),[q,setQ]=useState('');
  const [sOpen,setSOpen]=useState(false),[detail,setDetail]=useState(false),[editSrc,setEditSrc]=useState(null);
- const [modal,setModal]=useState(null),[panel,setPanel]=useState(false),[c,setC]=useState(null);
+ const [modal,setModal]=useState(null),[panel,setPanel]=useState(false),[c,setC]=useState(null),[adv,setAdv]=useState(false),[user,setUser]=useState(null),[sync,setSync]=useState(CFG.firebase?'signedout':'local'),[fbOk,setFbOk]=useState(false),[tick,setTick]=useState(0);
+ const snapRef=useRef({}),ready=useRef(false),dataRef=useRef(data);dataRef.current=data;
  useEffect(()=>save(data),[data]);
+ useEffect(()=>{if(!CFG.firebase)return;fbInit(u=>{if(!u)ready.current=false;setUser(u);setSync(u?'syncing':'signedout')}).then(setFbOk).catch(()=>setSync('error'))},[]);
+ useEffect(()=>{if(!user||!fbOk)return;let dead=false;(async()=>{try{setSync('syncing');const m=await pullMerge(user.uid,dataRef.current);if(dead)return;snapRef.current=m.snap;setData(m.data);ready.current=true;await pushDiff(user.uid,m.data,snapRef);setSync('saved')}catch(e){setSync(navigator.onLine?'error':'offline')}})();return()=>{dead=true}},[user,fbOk]);
+ useEffect(()=>{if(!user||!fbOk||!ready.current)return;const t=setTimeout(()=>{setSync(navigator.onLine?'syncing':'offline');pushDiff(user.uid,dataRef.current,snapRef).then(()=>setSync('saved')).catch(()=>setSync(navigator.onLine?'error':'offline'))},700);return()=>clearTimeout(t)},[data,tick,user,fbOk]);
+ useEffect(()=>{const on=()=>setTick(x=>x+1),off=()=>setSync(s=>s==='local'||s==='signedout'?s:'offline');window.addEventListener('online',on);window.addEventListener('offline',off);return()=>{window.removeEventListener('online',on);window.removeEventListener('offline',off)}},[]);
+ const signIn=()=>{try{FB.Au.signInWithPopup(FB.auth,new FB.Au.GoogleAuthProvider()).catch(()=>setSync('error'))}catch(e){setSync('error')}};
+ const signOut=()=>{try{FB.Au.signOut(FB.auth)}catch(e){}};
+ const openFrom=(bid,eid)=>{setAdv(false);setQ('');setSOpen(false);setActive(bid);setDetail(true);setTimeout(()=>{const el=document.getElementById('entry-'+eid);if(el)el.scrollIntoView({block:'center'})},200)};
+ const saveLesson=(text,tags,catg)=>{const now=new Date().toISOString();let sid=(books.find(b=>b.title==='Advisor Reflections')||{}).id;const nb=!sid;if(nb)sid=uid('b');
+  setData(d=>({...d,books:nb?[...d.books,{id:sid,title:'Advisor Reflections',author:'Shelf Life Advisor',sourceType:'Notes',category:CATS[1],coverUrl:'',createdAt:now,updatedAt:now}]:d.books,entries:[{id:uid('e'),bookId:sid,entryType:'Lesson',topicTags:tags,quote:'',page:'',thought:text,category:catg||CATS[1],status:'Captured',applications:[],dateCaptured:now.slice(0,10),createdAt:now,updatedAt:now},...d.entries]}))};
  const counts=useMemo(()=>{const k={};entries.forEach(e=>k[e.bookId]=(k[e.bookId]||0)+1);return k},[entries]);
  const byId=useMemo(()=>Object.fromEntries(books.map(b=>[b.id,b])),[books]);
  const sorted=useMemo(()=>[...entries].sort((a,b)=>b.dateCaptured.localeCompare(a.dateCaptured)),[entries]);
@@ -359,11 +499,11 @@ function App(){
   ask(n?'“'+b.title+'” has '+n+' saved '+(n===1?'entry':'entries')+'. Deleting the source also deletes them and their applications. Export first if you want a copy.':'Remove “'+b.title+'” from your shelf?',n?'Delete source and '+n+(n===1?' entry':' entries'):'Remove source',
    ()=>{setData(d=>({...d,books:d.books.filter(x=>x.id!==b.id),entries:d.entries.filter(e=>e.bookId!==b.id)}));setActive(null);setDetail(false)})};
  const add=(nb,bookId,f,editId)=>{const now=new Date().toISOString(),bid=nb?uid('b'):bookId;
-  setData(d=>({...d,books:nb?[...d.books,{id:bid,...nb}]:d.books,entries:editId?d.entries.map(e=>e.id===editId?{...e,...f,bookId:bid,updatedAt:now}:e):[{id:uid('e'),...f,bookId:bid,status:'Captured',applications:[],dateCaptured:now.slice(0,10),createdAt:now,updatedAt:now},...d.entries]}));
+  setData(d=>({...d,books:nb?[...d.books,{id:bid,...nb,createdAt:now,updatedAt:now}]:d.books,entries:editId?d.entries.map(e=>e.id===editId?{...e,...f,bookId:bid,updatedAt:now}:e):[{id:uid('e'),...f,bookId:bid,status:'Captured',applications:[],dateCaptured:now.slice(0,10),createdAt:now,updatedAt:now},...d.entries]}));
   setActive(bid);setModal(null)};
  const replaceAll=nd=>{try{localStorage.setItem(BKEY,JSON.stringify({v:SCHEMA,books:data.books,entries:data.entries}))}catch(e){}setData(nd);setActive((nd.books[0]||{}).id);setPanel(false)};
  const active=byId[activeId]||books[0];
- const types=['Book','TV Show','Film','Article'].filter(t=>books.some(b=>(b.sourceType||'Book')===t));
+ const types=['Book','TV Show','Film','Article','Notes'].filter(t=>books.some(b=>(b.sourceType||'Book')===t));
  const shelfBooks=books.filter(b=>src==='All'||(b.sourceType||'Book')===src);
  const idx=active?books.findIndex(b=>b.id===active.id):0;
  const nav=d=>{if(books.length)setActive(books[(idx+d+books.length)%books.length].id)};
@@ -372,16 +512,17 @@ function App(){
  const grouped=CATS.map(k=>[k,list(k)]).filter(([k,l])=>(cat==='All'||cat===k)&&l.length);
  const n=active?counts[active.id]||0:0;
  const H2={fontSize:'1.35rem',fontWeight:700};
- return html`<div className="max-w-3xl mx-auto px-4 pb-28">
-  <header className="flex items-center gap-3 py-3 mb-3" style=${{borderBottom:'1px solid var(--line)'}}>
+ return html`<div className="max-w-3xl mx-auto px-4 pb-32">
+  <header className="flex items-center gap-3 py-2 mb-2" style=${{borderBottom:'1px solid var(--line)'}}>
    <img src=${ICON} alt="" width="40" height="40" style=${{borderRadius:10}} />
    <div className="flex-1 min-w-0"><div className="serif" style=${{fontSize:'1.45rem',fontWeight:700,lineHeight:1.05}}>Shelf Life</div>
     <div style=${{fontSize:'.62rem',letterSpacing:'.16em',color:'var(--gold)',fontWeight:600}}>READ · REFLECT · REMEMBER</div></div>
    <button className="ghost" style=${{padding:'.5rem'}} aria-label="Search" onClick=${()=>{if(sOpen)setQ('');setSOpen(!sOpen)}}>${Ic.search}</button>
-   <button className="ghost" style=${{padding:'.5rem'}} aria-label="Profile and your data" onClick=${()=>setPanel(true)}>${Ic.user}</button>
+   <button className="ghost text-sm" style=${{padding:'.45rem .7rem'}} aria-label="Ask your shelf" onClick=${()=>setAdv(true)}>✦ Ask</button>
+   <button className="ghost" style=${{padding:'.5rem',position:'relative'}} aria-label=${"Profile and your data. "+SYNC_TXT[sync]} title=${SYNC_TXT[sync]} onClick=${()=>setPanel(true)}>${Ic.user}<span style=${{position:'absolute',top:2,right:2,width:9,height:9,borderRadius:9,background:sync==='saved'?'var(--gold)':sync==='error'?'#e5484d':sync==='local'||sync==='signedout'?'transparent':'var(--mute)',border:sync==='local'||sync==='signedout'?'1px solid var(--mute)':'none'}}></span></button>
   </header>
   ${sOpen&&html`<input autoFocus className="inp mb-4" type="search" aria-label="Search" placeholder="Search quotes, thoughts, sources, #tags" value=${q} onChange=${e=>setQ(e.target.value)} />`}
-  ${results?html`<section>
+  ${adv?html`<${Advisor} data=${data} byId=${byId} onBack=${()=>setAdv(false)} onOpen=${openFrom} onSave=${saveLesson} />`:results?html`<section>
    <h2 className="serif mb-3" style=${H2}>${results.length} ${results.length===1?'result':'results'} <button className="ghost text-sm ml-2" onClick=${()=>{setQ('');setSOpen(false)}}>Clear</button></h2>
    <div className="grid gap-3">${results.map(e=>html`<${EntryCard} key=${e.id} ...${ec(e)} showBook=${true} />`)}
    ${!results.length&&html`<p style=${{color:'var(--mute)'}}>Nothing matches. Try another word, or capture a new entry.</p>`}</div></section>`
@@ -400,12 +541,12 @@ function App(){
    <div className="grid gap-3">${sorted.filter(e=>e.bookId===active.id).map(e=>html`<${EntryCard} key=${e.id} ...${ec(e)} showBook=${false} />`)}
     ${!n&&html`<p style=${{color:'var(--mute)'}}>No entries yet. Tap + Capture to add the first one.</p>`}</div></section>`
   :view==='library'?html`<section>
-   <h1 className="serif" style=${{fontSize:'1.7rem',fontWeight:700,margin:'0 0 2px'}}>Welcome Kevin!</h1>
-   <p className="text-sm mb-4" style=${{color:'var(--mute)'}}>Here’s a lesson worth revisiting today.</p>
-   <${Spark} entries=${entries} books=${books} />
-   <div className="flex items-center mt-6 mb-3"><h2 className="serif" style=${H2}>Your Library <span className="text-sm font-sans" style=${{color:'var(--mute)',fontWeight:400}}>(${books.length} sources)</span></h2>
+   <h1 className="serif" style=${{fontSize:'1.45rem',fontWeight:700,margin:0}}>Welcome Kevin!</h1>
+   <div className="flex items-center gap-3 mb-3"><p className="text-sm" style=${{color:'var(--mute)'}}>Here’s a lesson worth revisiting today.</p><button className="ghost text-sm ml-auto flex-none" onClick=${()=>setAdv(true)}>✦ Ask your shelf</button></div>
+   <${Spark} entries=${entries} books=${books} onOpen=${openFrom} />
+   <div className="flex items-center mt-4 mb-2"><h2 className="serif" style=${H2}>Your Library <span className="text-sm font-sans" style=${{color:'var(--mute)',fontWeight:400}}>(${books.length} sources)</span></h2>
     <button className="ghost text-sm ml-auto" onClick=${()=>setView('categories')}>By category</button></div>
-   ${books.length?html`<div className="flex gap-2 overflow-x-auto whitespace-nowrap pb-2 mb-1" style=${{scrollbarWidth:'none'}}>
+   ${books.length?html`<div className="flex gap-2 overflow-x-auto whitespace-nowrap pb-2 mb-2" style=${{scrollbarWidth:'none'}}>
      ${['All',...types].map(t=>html`<button key=${t} className=${'ghost text-sm flex-none '+(src===t?'on':'')} onClick=${()=>{setSrc(t);const f=books.find(b=>t==='All'||(b.sourceType||'Book')===t);if(f)setActive(f.id)}}>${t==='All'?'All sources':t}</button>`)}</div>
     <${Shelf} books=${shelfBooks} counts=${counts} activeId=${activeId} setActive=${setActive} onOpen=${()=>setDetail(true)} />
     ${active&&html`<button className="card w-full flex items-center gap-3 p-3 mt-3 text-left" onClick=${()=>setDetail(true)}>
@@ -420,10 +561,11 @@ function App(){
    ${!grouped.length&&html`<p style=${{color:'var(--mute)'}}>No entries in this category yet.</p>`}</section>`}
   <footer className="mt-10 text-sm" style=${{color:'var(--mute)',lineHeight:1.6}}>Saved automatically in this browser on this device only. It doesn’t sync between devices, so export a backup from <button className="underline" onClick=${()=>setPanel(true)}>Your data</button> now and then.
    <button className="underline ml-3" onClick=${()=>ask('Replace your library with the sample sources? Your current library is kept as a backup you can restore from Your data.','Use sample data',()=>replaceAll(migrate(JSON.parse(JSON.stringify({v:SCHEMA,books:SEED_BOOKS,entries:SEED_ENTRIES})))))}>Load sample data</button></footer>
-  <button className="btn fixed" style=${{left:'50%',transform:'translateX(-50%)',bottom:'calc(20px + env(safe-area-inset-bottom,0px))',zIndex:400,padding:'.85rem 1.7rem',boxShadow:'0 10px 24px -6px rgba(0,0,0,.7)'}} onClick=${()=>setModal({})}>+ Capture</button>
+  <div hidden=${adv} style=${{position:'fixed',left:0,right:0,bottom:0,zIndex:400,background:'var(--bg)',borderTop:'1px solid var(--line)',padding:'10px 16px calc(10px + env(safe-area-inset-bottom,0px))',display:'flex',justifyContent:'center'}}>
+   <button className="btn w-full" style=${{maxWidth:420,padding:'.8rem 1.5rem'}} onClick=${()=>setModal({})}>+ Capture</button></div>
   ${modal&&html`<${Capture} key=${modal.edit?modal.edit.id:'new'} books=${books} defaultBookId=${activeId} edit=${modal.edit} onSave=${add} onClose=${()=>setModal(null)} />`}
-  ${editSrc&&html`<${EditSource} b=${editSrc} onSave=${f=>{setData(d=>({...d,books:d.books.map(b=>b.id===editSrc.id?{...b,...f}:b)}));setEditSrc(null)}} onClose=${()=>setEditSrc(null)} />`}
-  ${panel&&html`<${DataPanel} data=${data} onReplace=${replaceAll} onClose=${()=>setPanel(false)} ask=${ask} />`}
+  ${editSrc&&html`<${EditSource} b=${editSrc} onSave=${f=>{setData(d=>({...d,books:d.books.map(b=>b.id===editSrc.id?{...b,...f,updatedAt:new Date().toISOString()}:b)}));setEditSrc(null)}} onClose=${()=>setEditSrc(null)} />`}
+  ${panel&&html`<${DataPanel} data=${data} onReplace=${replaceAll} onClose=${()=>setPanel(false)} ask=${ask} cloud=${{configured:!!CFG.firebase,user,sync,onIn:signIn,onOut:signOut}} />`}
   <${Confirm} c=${c} onClose=${()=>setC(null)} />
  </div>`}
 ReactDOM.createRoot(document.getElementById('root')).render(html`<${App} />`);
