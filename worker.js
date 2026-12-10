@@ -17,7 +17,7 @@ Limits:
 - coverage: "good", "partial" or "none". gap_note: one sentence, or "".
 - from_shelf: at most 3. headline = an exact short quote or exact phrase from the excerpt, under 20 words. elaboration = ONE sentence under 25 words. n = excerpt number.
 - how_it_applies: 1 or 2 short paragraphs, each under 45 words, plain language.
-- next_steps: 3 or 4 items. action = imperative under 15 words. script = exact words the user could say or write, or "". basis = "shelf" or "general".
+- next_steps: 3 or 4 items. action = imperative under 15 words. script = exact words the user could say or write, or "". basis = "shelf" only when the step comes directly from a saved excerpt, otherwise "general". Always include basis.
 - general_advice: at most 2 short items, only when it adds something beyond the saved material.`;
 const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'Content-Type': 'application/json' } });
 export default {

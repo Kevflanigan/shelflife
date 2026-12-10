@@ -467,6 +467,9 @@ function AdvCards({p,refs,data,byId,onOpen}){
  const ent=n=>data.entries.find(e=>e.id===(refs||[])[n-1]);
  const fs=(p.from_shelf||[]).slice(0,3),steps=(p.next_steps||[]).slice(0,4),gen=(p.general_advice||[]).slice(0,2);
  const gap=(p.coverage==='none'||p.coverage==='partial')&&p.gap_note;
+ const usedN=new Set(p.used&&p.used.length?p.used:fs.map(x=>x.n)),titles=[...new Set([...usedN].map(n=>ent(n)).filter(Boolean).map(e=>(byId[e.bookId]||{}).title).filter(Boolean))],hasGen=gen.length>0||steps.some(x=>x.basis==='general');
+ const list=titles.length>3?titles.slice(0,3).join(', ')+' and '+(titles.length-3)+' more':titles.length===2?titles.join(' and '):titles.join(', ');
+ const ctxLine=titles.length?'Drawing on your saved notes from '+list+'. This is the AI’s reading of them'+(hasGen?', and it adds general guidance that goes beyond what you saved.':'.'):'Your saved notes don’t cover this directly, so this is general guidance rather than something you saved.';
  return html`<div>
   ${p.intent&&html`<div style=${{background:'rgba(212,175,55,.14)',border:'1px solid rgba(212,175,55,.5)',borderRadius:12,padding:'14px 16px',lineHeight:1.6}}>${p.intent}</div>`}
   ${gap&&html`<div style=${{margin:'10px 2px 0',fontSize:'.88rem',color:'var(--mute)',lineHeight:1.55}}>${p.gap_note}</div>`}
@@ -478,12 +481,12 @@ function AdvCards({p,refs,data,byId,onOpen}){
    ${x.elaboration&&html`<p style=${{margin:'8px 0 0',lineHeight:1.6}}>${x.elaboration}</p>`}
    ${e&&html`<button className="text-left text-sm w-full" style=${{marginTop:12,paddingTop:10,borderTop:'1px solid var(--line)',color:'var(--mute)'}} onClick=${()=>onOpen(e.bookId,e.id)}>📖 ${b&&b.title} • <span style=${{color:'var(--gold)'}}>${e.topicTags.slice(0,3).join(' ')}</span> <span style=${{border:'1px solid var(--line)',borderRadius:999,padding:'0 7px',marginLeft:4}}>${x.n}</span></button>`}</div>`})}
   <div style=${LBL}>HOW IT APPLIES · AI INTERPRETATION</div>
-  <div className="card" style=${{padding:16}}>${(p.how_it_applies||[]).slice(0,2).map((t,k)=>html`<p key=${k} style=${{margin:k?'12px 0 0':0,lineHeight:1.75}}>${t}</p>`)}</div>
+  <div className="card" style=${{padding:16}}><div style=${{fontSize:'.84rem',lineHeight:1.55,color:'var(--mute)',fontStyle:'italic',paddingBottom:12,marginBottom:12,borderBottom:'1px solid var(--line)'}}>${ctxLine}</div>${(p.how_it_applies||[]).slice(0,2).map((t,k)=>html`<p key=${k} style=${{margin:k?'12px 0 0':0,lineHeight:1.75}}>${t}</p>`)}</div>
   ${p.tensions&&html`<div><div style=${LBL}>WHERE VIEWS DIFFER</div><div className="card" style=${{padding:16,lineHeight:1.7}}>${p.tensions}</div></div>`}
   ${steps.length>0&&html`<div style=${LBL}>NEXT STEPS</div>`}
   ${steps.map((st,k)=>html`<div key=${k} className="card flex gap-3" style=${{padding:'14px 16px',marginBottom:10}}>
    <div style=${{flex:'none',width:26,height:26,borderRadius:26,background:'var(--gold)',color:'#0C1E36',fontWeight:700,display:'flex',alignItems:'center',justifyContent:'center',fontSize:'.85rem'}}>${k+1}</div>
-   <div className="min-w-0"><div style=${{fontWeight:600,lineHeight:1.5}}>${st.action}</div>${st.script&&html`<div className="serif" style=${{fontStyle:'italic',marginTop:6,lineHeight:1.6,color:'var(--mute)'}}>“${st.script}”</div>`}${st.basis&&html`<div style=${{fontSize:'.68rem',color:'var(--mute)',marginTop:6}}>${st.basis==='general'?'general advice':'drawn from your shelf'}</div>`}</div></div>`)}
+   <div className="min-w-0"><div style=${{fontSize:'.62rem',letterSpacing:'.14em',fontWeight:600,color:st.basis==='shelf'?'var(--gold)':'var(--mute)',marginBottom:4}}>${st.basis==='shelf'?'FROM YOUR SHELF':st.basis==='general'?'GENERAL ADVICE':'AI SUGGESTION'}</div><div style=${{fontWeight:600,lineHeight:1.5}}>${st.action}</div>${st.script&&html`<div className="serif" style=${{fontStyle:'italic',marginTop:6,lineHeight:1.6,color:'var(--mute)'}}>“${st.script}”</div>`}</div></div>`)}
   ${gen.length>0&&html`<div><div style=${LBL}>BEYOND YOUR SHELF · GENERAL ADVICE</div><div className="card" style=${{padding:16,borderStyle:'dashed'}}>${gen.map((t,k)=>html`<p key=${k} style=${{margin:k?'10px 0 0':0,lineHeight:1.7,color:'var(--mute)'}}>${t}</p>`)}</div></div>`}
  </div>`}
 
