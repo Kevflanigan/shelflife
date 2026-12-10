@@ -612,10 +612,10 @@ function App(){
     ${!n&&html`<p style=${{color:'var(--mute)'}}>No entries yet. Tap + Capture to add the first one.</p>`}</div></section>`
   :view==='library'?html`<section>
    <div className="flex items-center gap-4" style=${{margin:'8px 2px 18px'}}>
-    <div style=${{flex:'1 1 0',minWidth:0}}>
+    <div className="flex-1 min-w-0">
      <h1 className="serif" style=${{fontSize:'clamp(1.3rem,6vw,1.6rem)',fontWeight:700,lineHeight:1.15,margin:0}}>Welcome Kevin!</h1>
-     <p className="text-sm" style=${{color:'var(--mute)',margin:'4px 0 0',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>Ready to revisit a thought?</p></div>
-    <button className="ghost text-sm" style=${{flex:'none',whiteSpace:'nowrap',minHeight:42,padding:'.5rem 1rem',borderColor:'var(--gold)',color:'var(--gold)'}} onClick=${()=>setAdv(true)}>✦ Ask your shelf</button></div>
+     <p className="text-sm" style=${{color:'var(--mute)',margin:'4px 0 0',lineHeight:1.35}}>Ready to revisit a thought?</p></div>
+    <button className="ghost text-sm shrink-0" aria-label="Ask your shelf" style=${{flex:'none',textAlign:'center',lineHeight:1.25,minHeight:46,padding:'.45rem .95rem',borderRadius:18,borderColor:'var(--gold)',color:'var(--gold)'}} onClick=${()=>setAdv(true)}><span style=${{display:'block'}}>✦ Ask</span><span style=${{display:'block'}}>My shelf</span></button></div>
    <${Spark} entries=${entries} books=${books} onOpen=${openFrom} />
    ${remind&&html`<${Revisit} entries=${entries} books=${books} onOpen=${openFrom} onOff=${()=>setRemind(false)} />`}
    <div className="flex items-center mt-4 mb-2"><h2 className="serif" style=${H2}>Your Library <span className="text-sm font-sans" style=${{color:'var(--mute)',fontWeight:400}}>(${books.length} sources)</span></h2>
