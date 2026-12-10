@@ -612,8 +612,11 @@ function App(){
    <div className="grid gap-3">${sorted.filter(e=>e.bookId===active.id).map(e=>html`<${EntryCard} key=${e.id} ...${ec(e)} showBook=${false} />`)}
     ${!n&&html`<p style=${{color:'var(--mute)'}}>No entries yet. Tap + Capture to add the first one.</p>`}</div></section>`
   :view==='library'?html`<section>
-   <h1 className="serif" style=${{fontSize:'1.45rem',fontWeight:700,margin:0}}>Welcome Kevin!</h1>
-   <div className="flex items-center gap-3 mb-3"><p className="text-sm" style=${{color:'var(--mute)'}}>Here’s a lesson worth revisiting today.</p><button className="ghost text-sm ml-auto flex-none" style=${{borderColor:'var(--gold)',color:'var(--gold)'}} onClick=${()=>setAdv(true)}>✦ Ask your shelf</button></div>
+   <div className="flex items-center gap-4" style=${{margin:'8px 2px 18px'}}>
+    <div style=${{flex:'1 1 0',minWidth:0}}>
+     <h1 className="serif" style=${{fontSize:'clamp(1.3rem,6vw,1.6rem)',fontWeight:700,lineHeight:1.15,margin:0}}>Welcome Kevin!</h1>
+     <p className="text-sm" style=${{color:'var(--mute)',margin:'4px 0 0',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>Ready to revisit a thought?</p></div>
+    <button className="ghost text-sm" style=${{flex:'none',whiteSpace:'nowrap',minHeight:42,padding:'.5rem 1rem',borderColor:'var(--gold)',color:'var(--gold)'}} onClick=${()=>setAdv(true)}>✦ Ask your shelf</button></div>
    <${Spark} entries=${entries} books=${books} onOpen=${openFrom} />
    ${remind&&html`<${Revisit} entries=${entries} books=${books} onOpen=${openFrom} onOff=${()=>setRemind(false)} />`}
    <div className="flex items-center mt-4 mb-2"><h2 className="serif" style=${H2}>Your Library <span className="text-sm font-sans" style=${{color:'var(--mute)',fontWeight:400}}>(${books.length} sources)</span></h2>
