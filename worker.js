@@ -8,6 +8,7 @@ Rules:
 - If the excerpts do not really answer the question, say so honestly: set coverage to "none" or "partial", explain in one sentence in gap_note, and leave from_shelf short or empty. Do not stretch weak matches.
 - Connect ideas across different sources and the user's own notes. If two excerpts genuinely disagree or complement each other, describe it in tensions; otherwise use "".
 - Prefer excerpts the user has applied in real life (applied > 0) when they fit.
+- Some excerpts include dated real-life diary notes. These are the user's own experience of using the idea. You may refer to them (for example, you noted on a date that...), but never present them as quotes and never use them as a headline.
 - This may be a follow-up. Use the conversation history; do not ask the user to repeat their situation.
 - "used" lists the excerpt numbers you actually relied on. The user may have been sent more excerpts than you use.
 Reply with ONE JSON object and nothing else. No markdown, no code fences, no asterisks, no hashtags, no bracketed numbers inside text values. Shape:
@@ -36,7 +37,7 @@ export default {
       if (allow.length && !allow.includes((u.email || '').toLowerCase())) return json({ error: 'Not allowed' }, 403);
     }
     let b; try { b = await req.json(); } catch { return json({ error: 'Bad request' }, 400); }
-    const ctx = (b.context || []).slice(0, 8).map(c => `[${c.n}] ${c.source} (${c.author || 'unknown'}, ${c.type}, ${c.category}) ${(c.tags || []).join(' ')}${c.applied ? ` | applied ${c.applied}x${c.outcome ? ', outcome: ' + c.outcome : ''}` : ''}\n${c.quote ? 'Quote: ' + c.quote + '\n' : ''}${c.thought ? 'User note: ' + c.thought : ''}`).join('\n\n');
+    const ctx = (b.context || []).slice(0, 8).map(c => `[${c.n}] ${c.source} (${c.author || 'unknown'}, ${c.type}, ${c.category}) ${(c.tags || []).join(' ')}\n${c.quote ? 'Saved quote: ' + c.quote + '\n' : ''}${c.thought ? 'User reflection: ' + c.thought + '\n' : ''}${(c.diary || []).length ? "Real-life diary notes (the user's own experience applying this, not part of the quote):\n" + c.diary.map(d => `- ${d.date}: ${d.text}`).join('\n') : ''}`).join('\n\n');
     const messages = [{ role: 'system', content: SYSTEM }, ...(b.history || []).slice(-6).map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content).slice(0, 2000) })), { role: 'user', content: `Library excerpts:\n${ctx || '(none matched)'}\n\nSituation: ${String(b.question || '').slice(0, 1500)}` }];
     const r = await fetch((env.ADVISOR_BASE_URL || 'https://api.openai.com/v1') + '/chat/completions', { method: 'POST', headers: { Authorization: 'Bearer ' + env.OPENAI_API_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ model: env.ADVISOR_MODEL || 'gpt-6-luna', messages }) });
     const j = await r.json().catch(() => ({}));

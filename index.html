@@ -179,18 +179,12 @@ const SC={Captured:'var(--mute)',Revisited:'var(--gold)',Applied:'var(--acc)'};
 function Field({t,children}){return html`<label className="block text-sm mb-3"><span style=${{color:'var(--mute)'}}>${t}</span>${children}</label>`}
 
 function AppForm({onSave,onCancel}){
- const [f,setF]=useState({date:today(),situation:'',how:'',outcome:'',reflection:'',followUp:''});
- const set=k=>e=>setF({...f,[k]:e.target.value});
- const ok=f.situation.trim()||f.how.trim()||f.outcome.trim();
- return html`<div className="mt-3 p-3" style=${{background:'var(--bg)',borderRadius:8}}>
-  <${Field} t="Date applied"><input type="date" className="inp" value=${f.date} onChange=${set('date')} /><//>
-  <${Field} t="What prompted it?"><textarea className="inp" rows="2" value=${f.situation} onChange=${set('situation')}></textarea><//>
-  <${Field} t="How did you apply it?"><textarea className="inp" rows="2" value=${f.how} onChange=${set('how')}></textarea><//>
-  <${Field} t="What happened?"><textarea className="inp" rows="2" value=${f.outcome} onChange=${set('outcome')}></textarea><//>
-  <${Field} t="Reflection (optional)"><input className="inp" value=${f.reflection} onChange=${set('reflection')} /><//>
-  <${Field} t="Follow-up date (optional)"><input type="date" className="inp" value=${f.followUp} onChange=${set('followUp')} /><//>
-  <div className="flex gap-2"><button className="btn" disabled=${!ok} style=${{opacity:ok?1:.5}} onClick=${()=>onSave({id:uid('a'),...f})}>Save application</button><button className="ghost" onClick=${onCancel}>Cancel</button></div></div>`}
-
+ const [d,setD]=useState(today()),[t,setT]=useState('');
+ return html`<div className="mt-2 p-3" style=${{background:'var(--bg)',borderRadius:8}}>
+  <textarea autoFocus className="inp serif" rows="3" placeholder="How did this come up in real life? What happened?" value=${t} onChange=${e=>setT(e.target.value)}></textarea>
+  <div className="flex items-center gap-2 mt-2"><input type="date" aria-label="Date" className="inp" style=${{width:'auto',padding:'.35rem .5rem'}} value=${d} onChange=${e=>setD(e.target.value)} />
+   <button className="btn ml-auto" disabled=${!t.trim()} style=${{opacity:t.trim()?1:.5,padding:'.45rem 1.1rem'}} onClick=${()=>onSave({id:uid('a'),date:d||today(),note:t.trim()})}>Save</button><button className="ghost" onClick=${onCancel}>Cancel</button></div></div>`}
+const diaryOf=e=>[...(e.applications||[])].sort((x,y)=>(x.date||'').localeCompare(y.date||'')).map(a=>({date:a.date,text:a.note||[a.situation,a.how,a.outcome,a.reflection].filter(Boolean).join(' ')}));
 const lines=t=>t.split(/\s+\/\s+/);
 const SVG=(p)=>html`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">${p}</svg>`;
 const Ic={search:SVG(html`<${React.Fragment}><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/><//>`),
@@ -234,16 +228,18 @@ function EntryCard({e,book,showBook,onTag,onDel,onUpdate,onEdit}){
     ${e.topicTags.map(t=>html`<button key=${t} className="tag" onClick=${()=>onTag(t)}>${t}</button>`)}
     <span className="ml-auto text-sm" style=${act}>${fmtDate(e.dateCaptured)}</span></div>
    <div className="flex flex-wrap gap-x-5 gap-y-1 mt-3 text-sm">
-    <button style=${{color:apps.length?'var(--gold)':'var(--mute)'}} onClick=${()=>setOpen(!open)}>✓ Applied (${apps.length})</button>
+    <button style=${{color:apps.length?'var(--gold)':'var(--mute)'}} onClick=${()=>{const o=!open;setOpen(o);if(o&&!apps.length)setForm(true)}}>✓ Applied (${apps.length})</button>
+    ${!apps.length&&!open&&html`<button style=${act} onClick=${()=>{setOpen(true);setForm(true)}}>+ Log use</button>`}
     <button style=${act} onClick=${()=>onEdit(e)}>✎ Edit</button>
     <button style=${act} onClick=${()=>onDel(e.id)}>🗑 Delete</button></div>
    ${open&&html`<div className="mt-3">
-    ${apps.map(a=>html`<div key=${a.id} className="p-3 mb-2" style=${{borderLeft:'2px solid var(--gold)',background:'var(--bg)',borderRadius:6}}>
+    ${[...apps].sort((x,y)=>(x.date||'').localeCompare(y.date||'')).map(a=>html`<div key=${a.id} className="p-3 mb-2" style=${{borderLeft:'2px solid var(--gold)',background:'var(--bg)',borderRadius:6}}>
       <div className="text-sm" style=${{color:'var(--mute)'}}>${fmtDate(a.date)}${a.followUp?', follow up '+fmtDate(a.followUp):''}</div>
+      ${a.note&&html`<p className="serif" style=${{margin:'4px 0',lineHeight:1.6}}>${a.note}</p>`}
       ${[['Prompted by',a.situation],['What I did',a.how],['Outcome',a.outcome],['Reflection',a.reflection]].filter(x=>x[1]).map(([k,v])=>html`<p key=${k} style=${{margin:'4px 0',lineHeight:1.5}}><b className="text-sm" style=${{color:'var(--mute)'}}>${k}: </b>${v}</p>`)}
       <button className="text-sm" style=${act} onClick=${()=>rmApp(a.id)}>Remove</button></div>`)}
     ${!apps.length&&!form&&html`<p className="text-sm" style=${act}>Not applied yet. When you use this lesson, log what happened.</p>`}
-    ${form?html`<${AppForm} onSave=${addApp} onCancel=${()=>setForm(false)} />`:html`<button className="ghost text-sm" onClick=${()=>setForm(true)}>+ Log application</button>`}</div>`}
+    ${form?html`<${AppForm} onSave=${addApp} onCancel=${()=>setForm(false)} />`:html`<button className="ghost text-sm" onClick=${()=>setForm(true)}>+ Add note</button>`}</div>`}
   </div></article>`}
 
 const trimW=(t,n)=>{if(t.length<=n)return t;return t.slice(0,n).replace(/[\s,;:.\-—]+\S*$/,'')+'…'};
@@ -426,7 +422,7 @@ function retrieve(q,data,byId,fx,strict){
  for(const e of data.entries){const b=byId[e.bookId]||{};
   if(fx.cat&&e.category!==fx.cat)continue;if(fx.type&&(b.sourceType||'Book')!==fx.type)continue;
   const tg=e.topicTags.join(' ').toLowerCase();if(tagF&&!tg.includes(tagF))continue;
-  const body=((e.quote||'')+' '+(e.thought||'')).toLowerCase(),meta=((b.title||'')+' '+(b.author||'')+' '+e.category).toLowerCase();
+  const body=((e.quote||'')+' '+(e.thought||'')+' '+diaryOf(e).map(d=>d.text).join(' ')).toLowerCase(),meta=((b.title||'')+' '+(b.author||'')+' '+e.category).toLowerCase();
   let sc=0;toks.forEach((w,t)=>{if(tg.includes(t))sc+=3*w;if(body.includes(t))sc+=2*w;if(meta.includes(t))sc+=w});
   tags.forEach(t=>{if(tg.includes(t))sc+=4});
   const ap=(e.applications||[]).length;
@@ -439,7 +435,7 @@ function retrieve(q,data,byId,fx,strict){
  if(!top.length)return data.entries.filter(e=>(!fx.cat||e.category===fx.cat)).sort(()=>Math.random()-.5).slice(0,3).map((e,i)=>({e,n:i+1,weak:true}));
  return top.map((h,i)=>({e:h.e,n:i+1}))}
 const clip=(t,n)=>t&&t.length>n?t.slice(0,n-1)+'…':(t||'');
-const ctxOf=(e,byId,n)=>{const b=byId[e.bookId]||{};return {n,source:b.title,author:b.author,type:b.sourceType||'Book',category:e.category,quote:clip(e.quote,600),thought:clip(e.thought,600),tags:e.topicTags,applied:(e.applications||[]).length,outcome:clip(((e.applications||[]).slice(-1)[0]||{}).outcome,300)}};
+const ctxOf=(e,byId,n)=>{const b=byId[e.bookId]||{};return {n,source:b.title,author:b.author,type:b.sourceType||'Book',category:e.category,quote:clip(e.quote,600),thought:clip(e.thought,600),tags:e.topicTags,applied:(e.applications||[]).length,diary:diaryOf(e).slice(-3).map(d=>({date:d.date,text:clip(d.text,300)}))}};
 function shelfText(hits,byId,lead){return lead+'\n\n'+hits.map(h=>{const b=byId[h.e.bookId]||{};return '**'+b.title+'** ('+(b.author||'')+')\n'+(h.e.quote?'“'+clip(h.e.quote,300)+'”\n':'')+(h.e.thought?'Your note: '+clip(h.e.thought,300)+'\n':'')+h.e.topicTags.join(' ')}).join('\n\n')}
 async function advisorAsk(p){
  const h={'Content-Type':'application/json'};
@@ -564,7 +560,7 @@ function App(){
  const term=q.trim().toLowerCase();
  const kwHits=term?sorted.filter(e=>{const b=byId[e.bookId]||{};
   if(term[0]==='#')return e.topicTags.some(t=>t.includes(term));
-  return [e.quote,e.thought,b.title,b.author,e.category,...e.topicTags,...(e.applications||[]).map(a=>a.situation+' '+a.how+' '+a.outcome)].join(' ').toLowerCase().includes(term)}):[];
+  return [e.quote,e.thought,b.title,b.author,e.category,...e.topicTags,...(e.applications||[]).map(a=>[a.note,a.situation,a.how,a.outcome,a.reflection].filter(Boolean).join(' '))].join(' ').toLowerCase().includes(term)}):[];
  const semHits=term&&term[0]!=='#'?retrieve(q,data,byId,{cat:'',type:'',tag:''},true).map(h=>h.e).filter(e=>!kwHits.includes(e)):[];
  const results=term?[...kwHits,...semHits]:null,semSet=new Set(semHits.map(e=>e.id));
  const ask=(msg,label,fn)=>setC({msg,label,fn});
