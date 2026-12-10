@@ -334,7 +334,8 @@ function DataPanel({data,onReplace,onClose,ask,cloud}){
    <p className="text-sm mb-4" style=${{color:'var(--mute)',lineHeight:1.5}}>Your library is saved in this browser on this device only. It does not sync between your phone and laptop. Use export and import to back up or move it.</p>
    <div className="card p-3 mb-5"><b className="serif">Cloud sync</b>
     <p className="text-sm my-2" style=${{color:'var(--mute)',lineHeight:1.5}}>${!cloud.configured?'Not set up yet, so this library is saved on this device only. See SETUP.md to connect Firebase.':cloud.user?'Signed in as '+(cloud.user.email||'your account')+'. '+SYNC_TXT[cloud.sync]+'.':'Sign in to keep your library in sync across devices. It stays saved on this device either way.'}</p>
-    ${cloud.configured&&(cloud.user?html`<button className="ghost text-sm" onClick=${cloud.onOut}>Sign out</button>`:html`<button className="btn" onClick=${cloud.onIn}>Sign in with Google</button>`)}</div>
+    ${cloud.configured&&(cloud.user?html`<button className="ghost text-sm" onClick=${cloud.onOut}>Sign out</button>`:html`<button className="btn" onClick=${cloud.onIn}>Sign in with Google</button>`)}
+    ${cloud.err&&html`<p className="text-sm mt-2" style=${{color:'#ff8a8a'}}>Sign-in problem: ${cloud.err}</p>`}</div>
    <h3 className="serif text-lg mb-1" style=${{fontWeight:600}}>Export</h3>
    <textarea className="inp" rows="5" readOnly value=${json} onFocus=${e=>e.target.select()}></textarea>
    <div className="flex gap-2 my-2"><button className="btn" onClick=${()=>{try{navigator.clipboard.writeText(json);setMsg('Copied. Paste it into a note or file to keep it safe.')}catch(e){setMsg('Select the text above and copy it.')}}}>Copy backup</button>
@@ -473,14 +474,14 @@ function App(){
  const [activeId,setActive]=useState(()=>(load().books[0]||{}).id);
  const [view,setView]=useState('library'),[src,setSrc]=useState('All'),[cat,setCat]=useState('All'),[q,setQ]=useState('');
  const [sOpen,setSOpen]=useState(false),[detail,setDetail]=useState(false),[editSrc,setEditSrc]=useState(null);
- const [modal,setModal]=useState(null),[panel,setPanel]=useState(false),[c,setC]=useState(null),[adv,setAdv]=useState(false),[user,setUser]=useState(null),[sync,setSync]=useState(CFG.firebase?'signedout':'local'),[fbOk,setFbOk]=useState(false),[tick,setTick]=useState(0);
+ const [modal,setModal]=useState(null),[panel,setPanel]=useState(false),[c,setC]=useState(null),[adv,setAdv]=useState(false),[authErr,setAuthErr]=useState(''),[user,setUser]=useState(null),[sync,setSync]=useState(CFG.firebase?'signedout':'local'),[fbOk,setFbOk]=useState(false),[tick,setTick]=useState(0);
  const snapRef=useRef({}),ready=useRef(false),dataRef=useRef(data);dataRef.current=data;
  useEffect(()=>save(data),[data]);
- useEffect(()=>{if(!CFG.firebase)return;fbInit(u=>{if(!u)ready.current=false;setUser(u);setSync(u?'syncing':'signedout')}).then(setFbOk).catch(()=>setSync('error'))},[]);
+ useEffect(()=>{if(!CFG.firebase)return;fbInit(u=>{if(!u)ready.current=false;setUser(u);setSync(u?'syncing':'signedout')}).then(setFbOk).catch(e=>{setAuthErr('could not load Firebase: '+(e.code||e.message||e));setSync('error')})},[]);
  useEffect(()=>{if(!user||!fbOk)return;let dead=false;(async()=>{try{setSync('syncing');const m=await pullMerge(user.uid,dataRef.current);if(dead)return;snapRef.current=m.snap;setData(m.data);ready.current=true;await pushDiff(user.uid,m.data,snapRef);setSync('saved')}catch(e){setSync(navigator.onLine?'error':'offline')}})();return()=>{dead=true}},[user,fbOk]);
  useEffect(()=>{if(!user||!fbOk||!ready.current)return;const t=setTimeout(()=>{setSync(navigator.onLine?'syncing':'offline');pushDiff(user.uid,dataRef.current,snapRef).then(()=>setSync('saved')).catch(()=>setSync(navigator.onLine?'error':'offline'))},700);return()=>clearTimeout(t)},[data,tick,user,fbOk]);
  useEffect(()=>{const on=()=>setTick(x=>x+1),off=()=>setSync(s=>s==='local'||s==='signedout'?s:'offline');window.addEventListener('online',on);window.addEventListener('offline',off);return()=>{window.removeEventListener('online',on);window.removeEventListener('offline',off)}},[]);
- const signIn=()=>{try{FB.Au.signInWithPopup(FB.auth,new FB.Au.GoogleAuthProvider()).catch(()=>setSync('error'))}catch(e){setSync('error')}};
+ const signIn=()=>{setAuthErr('');try{FB.Au.signInWithPopup(FB.auth,new FB.Au.GoogleAuthProvider()).catch(e=>{setAuthErr(e.code||String(e));setSync('error')})}catch(e){setAuthErr(e.code||String(e));setSync('error')}};
  const signOut=()=>{try{FB.Au.signOut(FB.auth)}catch(e){}};
  const openFrom=(bid,eid)=>{setAdv(false);setQ('');setSOpen(false);setActive(bid);setDetail(true);setTimeout(()=>{const el=document.getElementById('entry-'+eid);if(el)el.scrollIntoView({block:'center'})},200)};
  const saveLesson=(text,tags,catg)=>{const now=new Date().toISOString();let sid=(books.find(b=>b.title==='Advisor Reflections')||{}).id;const nb=!sid;if(nb)sid=uid('b');
@@ -565,7 +566,7 @@ function App(){
    <button className="btn w-full" style=${{maxWidth:420,padding:'.8rem 1.5rem'}} onClick=${()=>setModal({})}>+ Capture</button></div>
   ${modal&&html`<${Capture} key=${modal.edit?modal.edit.id:'new'} books=${books} defaultBookId=${activeId} edit=${modal.edit} onSave=${add} onClose=${()=>setModal(null)} />`}
   ${editSrc&&html`<${EditSource} b=${editSrc} onSave=${f=>{setData(d=>({...d,books:d.books.map(b=>b.id===editSrc.id?{...b,...f,updatedAt:new Date().toISOString()}:b)}));setEditSrc(null)}} onClose=${()=>setEditSrc(null)} />`}
-  ${panel&&html`<${DataPanel} data=${data} onReplace=${replaceAll} onClose=${()=>setPanel(false)} ask=${ask} cloud=${{configured:!!CFG.firebase,user,sync,onIn:signIn,onOut:signOut}} />`}
+  ${panel&&html`<${DataPanel} data=${data} onReplace=${replaceAll} onClose=${()=>setPanel(false)} ask=${ask} cloud=${{configured:!!CFG.firebase,user,sync,onIn:signIn,onOut:signOut,err:authErr}} />`}
   <${Confirm} c=${c} onClose=${()=>setC(null)} />
  </div>`}
 ReactDOM.createRoot(document.getElementById('root')).render(html`<${App} />`);
