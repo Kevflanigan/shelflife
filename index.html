@@ -228,8 +228,8 @@ function EntryCard({e,book,showBook,onTag,onDel,onUpdate,onEdit}){
     ${e.topicTags.map(t=>html`<button key=${t} className="tag" onClick=${()=>onTag(t)}>${t}</button>`)}
     <span className="ml-auto text-sm" style=${act}>${fmtDate(e.dateCaptured)}</span></div>
    <div className="flex flex-wrap gap-x-5 gap-y-1 mt-3 text-sm">
-    <button style=${{color:apps.length?'var(--gold)':'var(--mute)'}} onClick=${()=>{const o=!open;setOpen(o);if(o&&!apps.length)setForm(true)}}>✓ Applied (${apps.length})</button>
-    ${!apps.length&&!open&&html`<button style=${act} onClick=${()=>{setOpen(true);setForm(true)}}>+ Log use</button>`}
+    <button style=${{color:apps.length?'var(--gold)':'var(--mute)'}} onClick=${()=>{const o=!open;setOpen(o);if(o&&!apps.length)setForm(true)}}>Notes (${apps.length})</button>
+    ${!apps.length&&!open&&html`<button style=${act} onClick=${()=>{setOpen(true);setForm(true)}}>+ Add note</button>`}
     <button style=${act} onClick=${()=>onEdit(e)}>✎ Edit</button>
     <button style=${act} onClick=${()=>onDel(e.id)}>🗑 Delete</button></div>
    ${open&&html`<div className="mt-3">
@@ -238,7 +238,7 @@ function EntryCard({e,book,showBook,onTag,onDel,onUpdate,onEdit}){
       ${a.note&&html`<p className="serif" style=${{margin:'4px 0',lineHeight:1.6}}>${a.note}</p>`}
       ${[['Prompted by',a.situation],['What I did',a.how],['Outcome',a.outcome],['Reflection',a.reflection]].filter(x=>x[1]).map(([k,v])=>html`<p key=${k} style=${{margin:'4px 0',lineHeight:1.5}}><b className="text-sm" style=${{color:'var(--mute)'}}>${k}: </b>${v}</p>`)}
       <button className="text-sm" style=${act} onClick=${()=>rmApp(a.id)}>Remove</button></div>`)}
-    ${!apps.length&&!form&&html`<p className="text-sm" style=${act}>Not applied yet. When you use this lesson, log what happened.</p>`}
+    ${!apps.length&&!form&&html`<p className="text-sm" style=${act}>No notes yet. Add a note on how you used this or what happened in real life.</p>`}
     ${form?html`<${AppForm} onSave=${addApp} onCancel=${()=>setForm(false)} />`:html`<button className="ghost text-sm" onClick=${()=>setForm(true)}>+ Add note</button>`}</div>`}
   </div></article>`}
 
