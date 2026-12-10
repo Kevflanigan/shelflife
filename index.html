@@ -252,18 +252,19 @@ function Spark({entries,books,onOpen}){
  const [i,setI]=useState(()=>Math.floor(Math.random()*Math.max(1,pool.length))),[open,setOpen]=useState(false);
  if(!pool.length)return null;
  const e=pool[i%pool.length],b=books.find(x=>x.id===e.bookId);
- const raw=e.quote||e.thought,short=trimW(raw,150),more=short!==raw,ls=lines(open?raw:short);
- return html`<section className="card p-3" aria-label="Daily Spark">
-  <div className="flex items-center mb-2"><b className="serif" style=${{fontSize:'1.2rem',fontWeight:700}}>Daily Spark</b>
-   <button className="ghost text-sm ml-auto flex items-center gap-2" onClick=${()=>{setOpen(false);setI(x=>{let n=x;if(pool.length>1)while(n%pool.length===x%pool.length)n=Math.floor(Math.random()*pool.length);return n})}}>${Ic.shuffle} Shuffle</button></div>
-  <div className="flex gap-3 items-center">
-   ${b&&html`<div style=${{width:112,flex:'none',aspectRatio:'2 / 3'}}><${Cover} book=${b} style=${{padding:'8px 8px 8px 12px'}} /></div>`}
-   <div className="min-w-0 flex-1">
-    <div className="serif" role=${more||open?'button':undefined} tabIndex=${more||open?0:undefined} style=${{fontStyle:e.quote?'italic':'normal',lineHeight:1.5,cursor:more?'pointer':'default'}} onClick=${()=>{if(more||open)setOpen(!open)}} onKeyDown=${ev=>{if(ev.key==='Enter'&&(more||open))setOpen(!open)}}>${ls.map((l,k)=>html`<p key=${k} style=${{margin:k?'6px 0 0':0}}>${ls.length===1&&e.quote?'“'+l+'”':l}</p>`)}</div>
-    ${open&&e.quote&&e.thought&&html`<p className="text-sm mt-2" style=${{lineHeight:1.55}}>${e.thought}</p>`}
-    <div className="text-sm mt-2 flex items-center gap-3" style=${{color:'var(--mute)'}}><span className="min-w-0">From ${b?b.title:'a source'}</span>
-     ${more&&!open&&html`<button style=${{color:'var(--gold)'}} onClick=${()=>setOpen(true)}>Read more</button>`}
-     ${open&&html`<button style=${{color:'var(--gold)'}} onClick=${()=>onOpen(e.bookId,e.id)}>Open source ›</button>`}</div></div></div></section>`}
+ const raw=e.quote||e.thought,short=trimW(raw,180),hasMore=short!==raw||!!(e.quote&&e.thought),ls=lines(open?raw:short);
+ const ctx=e.page?((b&&(b.sourceType||'Book')==='Book'&&/^\d/.test(e.page))?'p. '+e.page:e.page):'';
+ const shuffle=()=>{setOpen(false);setI(x=>{let n=x;if(pool.length>1)while(n%pool.length===x%pool.length)n=Math.floor(Math.random()*pool.length);return n})};
+ return html`<section className="card" aria-label="Daily Spark" style=${{padding:'22px 20px 24px',textAlign:'center'}}>
+  <div style=${{fontSize:'.68rem',letterSpacing:'.2em',color:'var(--gold)',fontWeight:600}}>DAILY SPARK</div>
+  ${b&&html`<div style=${{width:104,margin:'18px auto 0',aspectRatio:'2 / 3'}}><${Cover} book=${b} style=${{padding:'8px 8px 8px 12px'}} /></div>`}
+  <div className="serif" style=${{margin:'26px auto 0',maxWidth:460,fontStyle:e.quote?'italic':'normal',fontSize:'1.2rem',lineHeight:1.7,cursor:hasMore?'pointer':'default'}} onClick=${()=>{if(hasMore)setOpen(!open)}}>${ls.map((l,k)=>html`<p key=${k} style=${{margin:k?'10px 0 0':0}}>${ls.length===1&&e.quote?'“'+l+'”':l}</p>`)}</div>
+  ${open&&e.quote&&e.thought&&html`<p className="text-sm" style=${{margin:'16px auto 0',maxWidth:460,lineHeight:1.65,color:'var(--mute)'}}>${e.thought}</p>`}
+  <div style=${{marginTop:22,color:'var(--gold)',fontSize:'.92rem'}}>— ${b?((b.author?b.author+', ':'')+b.title):'Shelf Life'}</div>
+  ${ctx&&html`<div className="text-xs" style=${{color:'var(--mute)',marginTop:4}}>${ctx}</div>`}
+  <div className="flex items-center justify-center gap-3" style=${{marginTop:26}}>
+   <button className="btn" style=${{padding:'.6rem 1.4rem'}} onClick=${()=>{if(hasMore&&!open)setOpen(true);else onOpen(e.bookId,e.id)}}>${hasMore&&!open?'Read more':'Open source'}</button>
+   <button className="ghost flex items-center gap-2" onClick=${shuffle}>${Ic.shuffle} Shuffle</button></div></section>`}
 
 function Confirm({c,onClose}){
  if(!c)return null;
@@ -272,10 +273,10 @@ function Confirm({c,onClose}){
    <p style=${{lineHeight:1.5}}>${c.msg}</p>
    <div className="flex gap-2 justify-end mt-4"><button className="ghost" onClick=${onClose}>Cancel</button><button className="btn" onClick=${()=>{c.fn();onClose()}}>${c.label}</button></div></div></div>`}
 
-function Capture({books,defaultBookId,edit,onSave,onClose}){
+function Capture({books,defaultBookId,edit,prefill,onSave,onClose}){
  const b0=books.find(b=>b.id===(edit?edit.bookId:defaultBookId));
  const [bt,setBt]=useState(b0?b0.title:''),[nb,setNb]=useState({author:'',category:CATS[0],coverUrl:'',sourceType:'Book'});
- const [thought,setThought]=useState(edit?edit.thought:''),[quote,setQuote]=useState(edit?edit.quote:''),[page,setPage]=useState(edit?edit.page:'');
+ const [thought,setThought]=useState(edit?edit.thought:(prefill||'')),[quote,setQuote]=useState(edit?edit.quote:''),[page,setPage]=useState(edit?edit.page:'');
  const [cat,setCat]=useState(edit?edit.category:''),[tags,setTags]=useState(edit?edit.topicTags.join(' '):'');
  const [more,setMore]=useState(!!(edit&&(edit.quote||edit.page))),[msg,setMsg]=useState(''),[busy,setBusy]=useState(false),[live,setLive]=useState(false);
  const rec=useRef(null);
@@ -422,7 +423,31 @@ function Md({t}){
   return ls.every(l=>/^\s*[-*•]\s/.test(l))?html`<ul key=${i} style=${{paddingLeft:18,listStyle:'disc',margin:'6px 0'}}>${ls.map((l,j)=>html`<li key=${j} style=${{lineHeight:1.55}}>${inl(l.replace(/^\s*[-*•]\s/,''))}</li>`)}</ul>`
   :html`<p key=${i} style=${{margin:'6px 0',lineHeight:1.6}}>${ls.map((l,j)=>html`<${React.Fragment} key=${j}>${j>0&&html`<br/>`}${inl(l)}<//>`)}</p>`})}</div>`}
 
-function Advisor({data,byId,onBack,onOpen,onSave}){
+function parseAdv(t){try{let x=String(t).trim();const a=x.indexOf('{'),b=x.lastIndexOf('}');if(a<0||b<a)return null;const j=JSON.parse(x.slice(a,b+1));return j&&Array.isArray(j.from_shelf)?j:null}catch(e){return null}}
+const cards=m=>(m.mode==='ai'||m.mode==='shelf')&&parseAdv(m.content);
+const plain=p=>[p.intent,'',...(p.from_shelf||[]).map(x=>'• '+x.headline+(x.elaboration?' — '+x.elaboration:'')),'',...(p.how_it_applies||[]),'',...(p.next_steps||[]).map((s,i)=>(i+1)+'. '+s.action+(s.script?': “'+s.script+'”':''))].join('\n').trim();
+const textOf=m=>{const p=cards(m);return p?plain(p):m.content};
+const localCards=(q,hits)=>({intent:q,from_shelf:hits.slice(0,3).map(h=>({headline:h.e.quote?'“'+clip(h.e.quote,160)+'”':clip(h.e.thought,160),elaboration:h.e.quote?clip(h.e.thought,160):'',n:h.n})),how_it_applies:['These are the closest matches on your shelf. Once the AI advisor is connected, this section will tailor them to your situation.'],next_steps:[]});
+const LBL={fontSize:'.68rem',letterSpacing:'.18em',color:'var(--gold)',fontWeight:600,margin:'24px 2px 10px'};
+function AdvCards({p,refs,data,byId,onOpen}){
+ const ent=n=>data.entries.find(e=>e.id===(refs||[])[n-1]);
+ const steps=(p.next_steps||[]).slice(0,4);
+ return html`<div>
+  ${p.intent&&html`<div style=${{background:'rgba(212,175,55,.14)',border:'1px solid rgba(212,175,55,.5)',borderRadius:12,padding:'14px 16px',lineHeight:1.6}}>${p.intent}</div>`}
+  <div style=${LBL}>FROM YOUR SHELF</div>
+  ${(p.from_shelf||[]).slice(0,3).map((x,k)=>{const e=ent(x.n),b=e&&byId[e.bookId];return html`<div key=${k} className="card" style=${{padding:'16px 16px 12px',marginBottom:12}}>
+   <div className="serif" style=${{fontSize:'1.12rem',fontWeight:700,lineHeight:1.5}}>${x.headline}</div>
+   ${x.elaboration&&html`<p style=${{margin:'8px 0 0',lineHeight:1.6}}>${x.elaboration}</p>`}
+   ${e&&html`<button className="text-left text-sm w-full" style=${{marginTop:12,paddingTop:10,borderTop:'1px solid var(--line)',color:'var(--mute)'}} onClick=${()=>onOpen(e.bookId,e.id)}>📖 ${b&&b.title} • <span style=${{color:'var(--gold)'}}>${e.topicTags.slice(0,3).join(' ')}</span> <span style=${{border:'1px solid var(--line)',borderRadius:999,padding:'0 7px',marginLeft:4}}>${x.n}</span></button>`}</div>`})}
+  <div style=${LBL}>HOW IT APPLIES</div>
+  <div className="card" style=${{padding:16}}>${(p.how_it_applies||[]).slice(0,2).map((t,k)=>html`<p key=${k} style=${{margin:k?'12px 0 0':0,lineHeight:1.75}}>${t}</p>`)}</div>
+  ${steps.length>0&&html`<div style=${LBL}>NEXT STEPS</div>`}
+  ${steps.map((st,k)=>html`<div key=${k} className="card flex gap-3" style=${{padding:'14px 16px',marginBottom:10}}>
+   <div style=${{flex:'none',width:26,height:26,borderRadius:26,background:'var(--gold)',color:'#0C1E36',fontWeight:700,display:'flex',alignItems:'center',justifyContent:'center',fontSize:'.85rem'}}>${k+1}</div>
+   <div className="min-w-0"><div style=${{fontWeight:600,lineHeight:1.5}}>${st.action}</div>${st.script&&html`<div className="serif" style=${{fontStyle:'italic',marginTop:6,lineHeight:1.6,color:'var(--mute)'}}>“${st.script}”</div>`}</div></div>`)}
+ </div>`}
+
+function Advisor({data,byId,onBack,onOpen,onSave,onCapture}){
  const [threads,setThreads]=useState(()=>{try{return JSON.parse(localStorage.getItem('shelflife.chats')||'[]')}catch(e){return[]}});
  const [tid,setTid]=useState(()=>uid('t')),[input,setInput]=useState(''),[busy,setBusy]=useState(false),[fx,setFx]=useState({cat:'',type:'',tag:''}),[showFx,setShowFx]=useState(false),[done,setDone]=useState(''),end=useRef(null);
  const th=threads.find(t=>t.id===tid),msgs=th?th.msgs:[];
@@ -430,17 +455,17 @@ function Advisor({data,byId,onBack,onOpen,onSave}){
  useEffect(()=>{if(end.current)end.current.scrollIntoView({block:'end'})},[msgs.length,busy]);
  const ask=async(text,base)=>{
   const q=text.trim();if(!q||busy)return;setInput('');setBusy(true);
-  const id=tid,prior=(base||msgs).filter(m=>!m.failed).slice(-6).map(m=>({role:m.role,content:m.content}));
+  const id=tid,prior=(base||msgs).filter(m=>!m.failed).slice(-6).map(m=>({role:m.role,content:textOf(m)}));
   const hits=retrieve(q,data,byId,fx),refs=hits.map(h=>h.e.id);
   put(id,c=>({title:c.title||q.slice(0,40),msgs:[...(base||c.msgs),{role:'user',content:q}]}));
   try{
-   if(!CFG.advisorUrl){put(id,c=>({msgs:[...c.msgs,{role:'assistant',mode:'shelf',refs,content:shelfText(hits,byId,'The AI advisor isn’t connected yet, so these are the closest matches on your shelf.')}]}));return}
+   if(!CFG.advisorUrl){put(id,c=>({msgs:[...c.msgs,{role:'assistant',mode:'shelf',refs,content:JSON.stringify(localCards(q,hits))}]}));return}
    const text2=await advisorAsk({question:q,history:prior,context:hits.map(h=>ctxOf(h.e,byId,h.n)),filters:fx});
    put(id,c=>({msgs:[...c.msgs,{role:'assistant',mode:'ai',refs,content:text2}]}))
   }catch(err){put(id,c=>({msgs:[...c.msgs,{role:'assistant',failed:true,refs,content:'I couldn’t reach the advisor ('+(err.message||'error')+'). You can retry, or open the related entries below.'}]}))}
   finally{setBusy(false)}};
  const retry=i=>{const base=msgs.slice(0,i-1);put(tid,()=>({msgs:base}));ask(msgs[i-1].content,base)};
- const save=(m,i)=>{const es=m.refs.map(r=>data.entries.find(e=>e.id===r)).filter(Boolean);const tags=[...new Set([...es.flatMap(e=>e.topicTags).slice(0,3),'#advisor'])];onSave(m.content,tags,es[0]&&es[0].category);setDone(tid+i)};
+ const save=(m,i)=>{const es=m.refs.map(r=>data.entries.find(e=>e.id===r)).filter(Boolean);const tags=[...new Set([...es.flatMap(e=>e.topicTags).slice(0,3),'#advisor'])];onSave(textOf(m),tags,es[0]&&es[0].category);setDone(tid+i)};
  const cats=CATS,types=['Book','TV Show','Film','Article','Notes'];
  return html`<section>
   <div className="flex items-center mb-3"><button className="text-sm" style=${{color:'var(--gold)'}} onClick=${onBack}>‹ Back</button>
@@ -449,12 +474,13 @@ function Advisor({data,byId,onBack,onOpen,onSave}){
   ${!msgs.length&&html`<div className="mb-4"><p className="text-sm mb-3" style=${{color:'var(--mute)',lineHeight:1.55}}>Describe a real situation and I’ll draw on the quotes and lessons you’ve saved.</p>
    <div className="flex flex-wrap gap-2">${Object.keys(CHIPQ).map(c=>html`<button key=${c} className="ghost text-sm" onClick=${()=>ask(CHIPQ[c])}>${c}</button>`)}</div></div>`}
   ${msgs.map((m,i)=>m.role==='user'?html`<div key=${i} className="mb-3 flex justify-end"><div style=${{background:'var(--gold)',color:'#0C1E36',borderRadius:'14px 14px 4px 14px',padding:'8px 12px',maxWidth:'85%'}}>${m.content}</div></div>`
-   :html`<div key=${i} className="card p-3 mb-3"><${Md} t=${m.content} />
-    <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-sm" style=${{color:'var(--mute)'}}>
-     <button onClick=${()=>{try{navigator.clipboard.writeText(m.content)}catch(e){}}}>Copy</button>
-     ${m.failed&&html`<button style=${{color:'var(--gold)'}} onClick=${()=>retry(i)}>Retry</button>`}
-     ${m.mode==='ai'&&html`<button style=${{color:'var(--gold)'}} disabled=${done===tid+i} onClick=${()=>save(m,i)}>${done===tid+i?'Saved ✓':'Save as Lesson'}</button>`}</div>
-    ${m.refs&&m.refs.length>0&&html`<details className="mt-2 text-sm"><summary style=${{cursor:'pointer',color:'var(--mute)'}}>Sources consulted (${m.refs.length})</summary>
+   :html`<div key=${i} className=${cards(m)?'mb-5':'card p-3 mb-3'}>${cards(m)?html`<${AdvCards} p=${cards(m)} refs=${m.refs} data=${data} byId=${byId} onOpen=${onOpen} />`:html`<${Md} t=${m.content} />`}
+    <div className="flex flex-wrap gap-2 mt-4 text-sm" style=${{color:'var(--mute)'}}>
+     ${cards(m)&&html`<button className="ghost text-sm" style=${{color:'var(--gold)'}} onClick=${()=>onCapture(textOf(m))}>+ Capture</button>`}
+     <button className="ghost text-sm" onClick=${()=>{try{navigator.clipboard.writeText(textOf(m))}catch(e){}}}>Copy</button>
+     ${m.failed&&html`<button className="ghost text-sm" style=${{color:'var(--gold)'}} onClick=${()=>retry(i)}>Retry</button>`}
+     ${m.mode==='ai'&&html`<button className="ghost text-sm" style=${{color:'var(--gold)'}} disabled=${done===tid+i} onClick=${()=>save(m,i)}>${done===tid+i?'Saved ✓':'Save as Lesson'}</button>`}</div>
+    ${m.refs&&m.refs.length>0&&html`<details className="mt-3 text-sm"><summary className="ghost" style=${{cursor:'pointer',color:'var(--mute)',display:'inline-block'}}>Sources consulted (${m.refs.length})</summary>
      ${m.refs.map(r=>data.entries.find(e=>e.id===r)).filter(Boolean).map(e=>{const b=byId[e.bookId]||{};return html`<button key=${e.id} className="block w-full text-left py-2" style=${{borderTop:'1px solid var(--line)'}} onClick=${()=>onOpen(e.bookId,e.id)}>
        <b>${b.title}</b> <span style=${{color:'var(--mute)'}}>${clip(e.quote||e.thought,90)}</span><br/><span style=${{color:'var(--gold)'}}>${e.topicTags.join(' ')}</span></button>`})}</details>`}</div>`)}
   ${busy&&html`<p className="text-sm mb-3" style=${{color:'var(--mute)'}}>Thinking…</p>`}
@@ -523,7 +549,7 @@ function App(){
    <button className="ghost" style=${{padding:'.5rem',position:'relative'}} aria-label=${"Profile and your data. "+SYNC_TXT[sync]} title=${SYNC_TXT[sync]} onClick=${()=>setPanel(true)}>${Ic.user}<span style=${{position:'absolute',top:2,right:2,width:9,height:9,borderRadius:9,background:sync==='saved'?'var(--gold)':sync==='error'?'#e5484d':sync==='local'||sync==='signedout'?'transparent':'var(--mute)',border:sync==='local'||sync==='signedout'?'1px solid var(--mute)':'none'}}></span></button>
   </header>
   ${sOpen&&html`<input autoFocus className="inp mb-4" type="search" aria-label="Search" placeholder="Search quotes, thoughts, sources, #tags" value=${q} onChange=${e=>setQ(e.target.value)} />`}
-  ${adv?html`<${Advisor} data=${data} byId=${byId} onBack=${()=>setAdv(false)} onOpen=${openFrom} onSave=${saveLesson} />`:results?html`<section>
+  ${adv?html`<${Advisor} data=${data} byId=${byId} onBack=${()=>setAdv(false)} onOpen=${openFrom} onSave=${saveLesson} onCapture=${t=>{setAdv(false);setModal({prefill:t})}} />`:results?html`<section>
    <h2 className="serif mb-3" style=${H2}>${results.length} ${results.length===1?'result':'results'} <button className="ghost text-sm ml-2" onClick=${()=>{setQ('');setSOpen(false)}}>Clear</button></h2>
    <div className="grid gap-3">${results.map(e=>html`<${EntryCard} key=${e.id} ...${ec(e)} showBook=${true} />`)}
    ${!results.length&&html`<p style=${{color:'var(--mute)'}}>Nothing matches. Try another word, or capture a new entry.</p>`}</div></section>`
@@ -564,7 +590,7 @@ function App(){
    <button className="underline ml-3" onClick=${()=>ask('Replace your library with the sample sources? Your current library is kept as a backup you can restore from Your data.','Use sample data',()=>replaceAll(migrate(JSON.parse(JSON.stringify({v:SCHEMA,books:SEED_BOOKS,entries:SEED_ENTRIES})))))}>Load sample data</button></footer>
   <div hidden=${adv} style=${{position:'fixed',left:0,right:0,bottom:0,zIndex:400,background:'var(--bg)',borderTop:'1px solid var(--line)',padding:'10px 16px calc(10px + env(safe-area-inset-bottom,0px))',display:'flex',justifyContent:'center'}}>
    <button className="btn w-full" style=${{maxWidth:420,padding:'.8rem 1.5rem'}} onClick=${()=>setModal({})}>+ Capture</button></div>
-  ${modal&&html`<${Capture} key=${modal.edit?modal.edit.id:'new'} books=${books} defaultBookId=${activeId} edit=${modal.edit} onSave=${add} onClose=${()=>setModal(null)} />`}
+  ${modal&&html`<${Capture} key=${modal.edit?modal.edit.id:'new'} books=${books} defaultBookId=${activeId} edit=${modal.edit} prefill=${modal.prefill} onSave=${add} onClose=${()=>setModal(null)} />`}
   ${editSrc&&html`<${EditSource} b=${editSrc} onSave=${f=>{setData(d=>({...d,books:d.books.map(b=>b.id===editSrc.id?{...b,...f,updatedAt:new Date().toISOString()}:b)}));setEditSrc(null)}} onClose=${()=>setEditSrc(null)} />`}
   ${panel&&html`<${DataPanel} data=${data} onReplace=${replaceAll} onClose=${()=>setPanel(false)} ask=${ask} cloud=${{configured:!!CFG.firebase,user,sync,onIn:signIn,onOut:signOut,err:authErr}} />`}
   <${Confirm} c=${c} onClose=${()=>setC(null)} />
